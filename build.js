@@ -1,7 +1,7 @@
 /* Builds the published site in _site/: the app, one page per card and set, the weekly recaps, and a sitemap.
    Run by the daily job after update.py. Needs the "sharp" package for recap images. */
 const fs = require("fs"), path = require("path"), crypto = require("crypto");
-const Core = require("./core.js"), Funds = require("./funds.js"), { AFFILIATE_PREFIX, IMPACT_TAG, SUPABASE } = require("./config.js");
+const Core = require("./core.js"), Funds = require("./funds.js"), { AFFILIATE_PREFIX, IMPACT_TAG, SUPABASE, COUNTER } = require("./config.js");
 const OUT = "_site", NAME = "Riftbound Price Tracker", RECAPS_FROM = "2026-12-04"; // recaps cover each week ending Friday
 const [owner, repo] = (process.env.GITHUB_REPOSITORY || "tcg-traders/tcg-traders.github.io").split("/");
 const SITE = process.env.SITE_URL || `https://${owner.toLowerCase()}.github.io/${/\.github\.io$/i.test(repo) ? "" : repo + "/"}`; // set SITE_URL when you move to your own domain
@@ -31,9 +31,10 @@ const urls = [];
 function write(p, text) { const f = path.join(OUT, p); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, text); }
 function page(p, o) { // p: "" or "card/x/"; o: title, desc, main, after, image, app, hidden
   const up = o.up || "../".repeat(p.split("/").length - 1) || "./", url = SITE + p, title = o.title ? `${o.title} | ${NAME}` : NAME;
+  const pic = o.image || SITE + "share.png", wide = o.wide || !o.image;
   const head = o.hidden ? '<meta name="robots" content="noindex">\n' + (o.head || "") : `<meta name="description" content="${esc(o.desc)}">
 <link rel="canonical" href="${esc(url)}">
-<meta property="og:title" content="${esc(o.title || NAME)}"><meta property="og:description" content="${esc(o.desc)}"><meta property="og:url" content="${esc(url)}"><meta property="og:type" content="website">${o.image ? `<meta property="og:image" content="${esc(o.image)}"><meta name="twitter:card" content="${o.wide ? "summary_large_image" : "summary"}">` : ""}
+<meta property="og:title" content="${esc(o.title || NAME)}"><meta property="og:description" content="${esc(o.desc)}"><meta property="og:url" content="${esc(url)}"><meta property="og:type" content="website"><meta property="og:site_name" content="${NAME}"><meta property="og:image" content="${esc(pic)}">${o.image ? "" : '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'}<meta name="twitter:card" content="${wide ? "summary_large_image" : "summary"}">
 `;
   const foot = [...sets.map(s => `<a href="${up}set/${Funds.slugify(s)}/">${esc(s)}</a>`), `<a href="${up}sealed/">Sealed prices</a>`, `<a href="${up}your-own-index/">Build your own index</a>`, `<a href="${up}recap/">Weekly recap</a>`, `<a href="${up}privacy/">Privacy</a>`].join(" · ");
   let h = shell.replace("<!--head-->", () => head).replace(/<title>.*?<\/title>/, () => `<title>${esc(title)}</title>`)
@@ -42,6 +43,7 @@ function page(p, o) { // p: "" or "card/x/"; o: title, desc, main, after, image,
   for (const a of ASSETS) h = h.replace(`"${a}"`, `"${up}${a}?v=${V}"`);
   for (const f of ["icon.svg", "icon-180.png", "app.webmanifest", "fonts/geist.woff2"]) h = h.replace(`"${f}"`, `"${up}${f}"`);
   if (o.app === false) h = h.replace(/<script src=.*<\/script>\n/g, "").replace(/ {2}<form id="gsf"[\s\S]*?<\/form>\n/, "").replace('<span id="sub"></span> ', "").replace('class="wl"', 'class="wl" style="margin-left:auto"');
+  if (COUNTER) h = h.replace("</body>", () => `${o.app === false ? "" : "<script>window.goatcounter={no_onload:true}</script>\n"}<script data-goatcounter="https://${COUNTER}.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>\n</body>`);
   write(p + (p.endsWith(".html") ? "" : "index.html"), h);
   if (!o.hidden) urls.push([url, o.date || today]);
 }
@@ -163,10 +165,11 @@ page("privacy/", {
 ${SUPABASE ? `<h2>With an account</h2><p>You can sign in with Google or Discord. They send us your email address, name, profile picture and account ID. We store those and your watchlist (the cards, the day you added each one, and its price that day). We use them only to sign you in and show your list on your devices. We don’t sell them or use them for ads, and we don’t send marketing email.</p>
 <p>We never see your Google or Discord password, and we can’t read your messages, servers or files. Accounts run on Supabase, which stores this data and keeps sign-in records such as IP addresses. See <a href="https://supabase.com/privacy">Supabase’s privacy policy</a>.</p>
 <h2>Deleting your data</h2><p>Open <a href="../#/watchlist">Watchlist</a> while signed in and choose <b>Delete my account</b>. Your account and saved list are deleted right away. Supabase may keep backups and logs for a limited time. You can also remove this site’s access in your Google or Discord settings.</p>` : ""}
-<h2>Other services</h2><p>The site is hosted by GitHub Pages, and card pictures load from TCGplayer, so both receive your IP address. </p>
+<h2>Other services</h2><p>The site is hosted by GitHub Pages, and card pictures load from TCGplayer and Riot Games, so they receive your IP address.</p>
+${COUNTER ? "<p>We count visits with <a href=\"https://www.goatcounter.com/help/privacy\">GoatCounter</a>: which page was opened, the site that linked here, and your browser, screen size and country. It doesn’t use cookies. Names and contents of your own indexes aren’t sent.</p>" : ""}
 <p>Links to TCGplayer may be affiliate links, run by a company called Impact. Every page loads a script from Impact that records visits and clicks on those links, and it may use cookies or similar technology. This lets TCGplayer credit this site for purchases. Ad and tracker blockers can block the script, and the site still works without it.</p>
 ${SUPABASE ? "<h2>Children</h2><p>Accounts are for people 13 and older.</p>" : ""}
-<h2>Questions</h2><p>Open an issue on <a href="https://github.com/${esc(owner)}/${esc(repo)}/issues">GitHub</a>. Issues are public, so don’t include private details.</p><p class="meta">Last updated December 31, 2026.</p>`
+<h2>Questions</h2><p>Open an issue on <a href="https://github.com/${esc(owner)}/${esc(repo)}/issues">GitHub</a>. Issues are public, so don’t include private details.</p><p class="meta">Last updated January 2, 2027.</p>`
 });
 /* ---------- a page search engines can find for the index builder ---------- */
 page("your-own-index/", {
@@ -192,8 +195,22 @@ for (const f of ["latest.json", "series.json", "text.json"]) if (fs.existsSync("
 for (const f of ["icon.svg", "fonts/geist.woff2", "fonts/bricolage.woff2"]) write(f, fs.readFileSync(f));
 write("sw.js", fs.readFileSync("sw.js", "utf8").replace("VERSION", V));
 write("app.webmanifest", JSON.stringify({ name: NAME, short_name: "Rift Prices", start_url: "./", scope: "./", display: "standalone", background_color: "#0b1316", theme_color: "#0b1316", description: "Riftbound card prices and collection tracking", icons: [["icon-192.png", "192x192"], ["icon-512.png", "512x512"]].map(([src, sizes]) => ({ src, sizes, type: "image/png", purpose: "any maskable" })) }));
+// the picture shown when someone shares a link to the site, redrawn every day
+async function share() {
+  const mk = funds.find(f => f.id === "market"), m = Core.startIndex(dates, 30), F = 'font-family="Inter, DejaVu Sans, sans-serif"';
+  const t = (x, y, s, size, c = "#e6efee", w = 400) => `<text x="${x}" y="${y}" ${F} font-size="${size}" fill="${c}" font-weight="${w}">${esc(s)}</text>`;
+  const a = Funds.levels(mk, dates, "equal"), b = Funds.levels(mk, dates, "value"), col = v => v > 0 ? "#4cd68a" : "#ff7d7d", pa = Core.change(a, m).pct, pb = Core.change(b, m).pct;
+  const reb = s => s.slice(m).map(v => v / s[m] * 100), A = reb(a), B = reb(b), lo = Math.min(...A, ...B), hi = Math.max(...A, ...B);
+  const path = s => s.map((v, i) => (i ? "L" : "M") + (1060 * i / (s.length - 1)).toFixed(1) + " " + (200 * (1 - (v - lo) / (hi - lo || 1))).toFixed(1)).join("");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630"><rect width="1200" height="630" fill="#0b1316"/>${t(70, 108, NAME, 56, undefined, 700)}${t(70, 158, `Daily prices and charts for ${cards.length.toLocaleString("en-US")} cards`, 30, "#93a8ac")}
+${t(70, 250, sign(pa), 60, col(pa), 700)}${t(70, 290, "Typical card, past month", 25, "#45d3cb")}${t(620, 250, sign(pb), 60, col(pb), 700)}${t(620, 290, "One of every card, past month", 25, "#e6b655")}
+<g transform="translate(70,335)" fill="none" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"><path d="${path(B)}" stroke="#e6b655" stroke-dasharray="12 10"/><path d="${path(A)}" stroke="#45d3cb"/></g>
+${t(70, 596, SITE.replace(/^https:\/\/|\/$/g, ""), 26, "#45d3cb", 600)}${t(900, 596, day(today), 24, "#93a8ac")}</svg>`;
+  write("share.png", await require("sharp")(Buffer.from(svg)).png({ compressionLevel: 9 }).toBuffer());
+}
+write("robots.txt", `User-agent: *\nAllow: /\nSitemap: ${SITE}sitemap.xml\n`);
 async function icons() { const sharp = require("sharp"), svg = fs.readFileSync("icon.svg"), full = Buffer.from(String(svg).replace('rx="112"', "")); for (const n of [180, 192, 512]) write(`icon-${n}.png`, await sharp(full, { density: 300 }).resize(n, n).png().toBuffer()); }
-icons().then(recaps).then(n => {
+icons().then(share).then(recaps).then(n => {
   write("sitemap.xml", `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(u => `<url><loc>${esc(u[0])}</loc><lastmod>${u[1]}</lastmod></url>`).join("\n")}\n</urlset>\n`);
   console.log(`${urls.length} pages: ${cards.length} cards, ${sealed.length} sealed products, ${sets.length} sets, ${n} recaps`);
 }).catch(e => { console.error(e); process.exit(1); });

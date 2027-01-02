@@ -592,8 +592,18 @@ function route(keep) {
   if (v === "new" || v === "build") builderParts();
   document.querySelectorAll("nav a").forEach(function (b) { if (b.dataset.t === tab) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
   drawAll(); window.scrollTo(0, keep ? y : 0); st.view = v;
+  if (!keep) count("/" + (v === "overview" ? "" : v === "card" && BY[p[1]] ? "card/" + BY[p[1]].slug : v === "item" && BY[p[1]] ? "sealed/" + BY[p[1]].slug : v === "set" || v === "fund" ? v + "/" + p[1] : /^(market|funds|sealed|cards|my|new|build|add|custom|watchlist|daily)$/.test(v) ? v : "other"));
   if (!keep && qs === "how" && $("#how")) { $("#how").open = true; $("#how").scrollIntoView(); }
 }
+/* visitor counter: the page's kind and card, never search words or what is in someone's own index */
+var counted = "", landed = false;
+function count(path, event) {
+  if (typeof COUNTER === "undefined" || !COUNTER) return;
+  if (!event) { if (path === counted) return; counted = path; }
+  var tries = 0, data = { path: path, title: /^\/(my|custom|new|build|add)/.test(path) ? "Own index" : event ? path : document.title, event: !!event }; if (landed && !event) data.referrer = ""; if (!event) landed = true;
+  (function send() { if (window.goatcounter && window.goatcounter.count) window.goatcounter.count(data); else if (tries++ < 20) setTimeout(send, 500); })();
+}
+document.addEventListener("click", function (e) { var a = e.target.closest('a[target="_blank"]'); if (a && /tcgplayer/i.test(a.href)) count("buy-click", true); }, true);
 function go(url) { history.replaceState({ y: window.scrollY }, ""); history.pushState({}, "", url); route(); }
 document.addEventListener("click", function (e) {
   var a = e.target.closest("a[href]"); if (!a || !DATES.length || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target) return;

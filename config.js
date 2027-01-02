@@ -16,4 +16,7 @@ var IMPACT_TAG = true;
    Both are meant to be public; the rules in supabase.sql protect people's data.
    NEVER put a secret or service_role key here. While this is null, watchlists stay on each visitor's device. */
 var SUPABASE = null;
-if (typeof module !== "undefined") module.exports = { AFFILIATE_PREFIX: AFFILIATE_PREFIX, IMPACT_TAG: IMPACT_TAG, SUPABASE: SUPABASE };
+/* Visitor counter, run by GoatCounter (goatcounter.com). Paste the code you chose there, for example "riftprices"
+   if your dashboard is riftprices.goatcounter.com. While this is empty, nothing is counted. */
+var COUNTER = "";
+if (typeof module !== "undefined") module.exports = { AFFILIATE_PREFIX: AFFILIATE_PREFIX, IMPACT_TAG: IMPACT_TAG, SUPABASE: SUPABASE, COUNTER: COUNTER };
